@@ -1,0 +1,3 @@
+# Dependências de desenvolvimento (testes automatizados)
+-r requirements.txt
+pytest>=8

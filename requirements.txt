@@ -1,0 +1,8 @@
+# Dependências de execução do Visualizador de PDF
+# Python 3.10 ou superior
+#
+# PySide6: usar a linha 6.9 (LTS). A linha 6.12 apresenta erro de contagem de
+# referência na finalização do interpretador ("bool_dealloc ... bug likely
+# caused by a refcount error in a C extension") nos testes automatizados.
+PySide6>=6.6,<6.10
+PyMuPDF>=1.24
