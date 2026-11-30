@@ -25,15 +25,15 @@ Para abrir já com um arquivo:
 python main.py "C:\caminho\prova.pdf"
 ```
 
-### Criar um executável do Windows (opcional)
+### Abrir com dois cliques (Windows)
 
-```bash
-pip install pyinstaller
-pyinstaller --noconfirm --windowed --name "Visualizador de PDF" --add-data "recursos;recursos" main.py
-```
+Depois de criar o `.venv` e instalar as dependências, basta dar **dois
+cliques** em **`INICIAR.bat`**, na pasta do projeto. Ele confere o ambiente,
+ativa o `.venv` e abre o aplicativo. Para abrir já com uma prova, arraste o
+PDF para cima do `INICIAR.bat`.
 
-O executável é criado em `dist/Visualizador de PDF/`. As anotações continuam
-sendo guardadas fora do executável, na pasta de dados do usuário.
+Se algo estiver faltando, o `INICIAR.bat` mostra o motivo em português e deixa
+a janela aberta (é só pressionar uma tecla para fechar).
 
 ---
 
