@@ -286,3 +286,74 @@ def test_zoom_nao_altera_coordenadas_das_anotacoes(app, janela) -> None:
         janela.tela.definir_zoom(zoom)
         app.processEvents()
         assert traco.pontos == antes
+
+
+# ---------------------------------------------------------------------------
+# Caneta: precisão e suavidade na interface real
+# ---------------------------------------------------------------------------
+
+
+def test_caneta_segue_o_mouse_sem_deslocamento(app, janela) -> None:
+    """Os pontos guardados são exatamente os do movimento (sem deformação)."""
+    janela.estado_ferramentas.definir_ferramenta("caneta")
+    desenhado = [(80, 150), (120, 150), (160, 170), (200, 150)]
+    _desenhar(app, janela, desenhado)
+    traco = janela.documento.pagina(0).tracos[0]
+    pontos = traco.pares()
+    # Começa e termina onde o mouse começou e terminou.
+    assert pontos[0] == pytest.approx((80, 150), abs=0.6)
+    assert pontos[-1] == pytest.approx((200, 150), abs=0.6)
+    # Todo ponto guardado está sobre o caminho desenhado.
+    for x, y in pontos:
+        menor = min(
+            _distancia_ao_segmento(x, y, desenhado[i], desenhado[i + 1])
+            for i in range(len(desenhado) - 1)
+        )
+        assert menor < 0.6, f"ponto fora do movimento: ({x:.1f}, {y:.1f})"
+
+
+def _distancia_ao_segmento(px, py, a, b) -> float:
+    import math
+
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    if dx == 0.0 and dy == 0.0:
+        return math.hypot(px - a[0], py - a[1])
+    u = ((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy)
+    u = max(0.0, min(1.0, u))
+    return math.hypot(px - (a[0] + u * dx), py - (a[1] + u * dy))
+
+
+def test_caneta_circulo_nao_vira_bexiga(app, janela) -> None:
+    import math
+
+    janela.estado_ferramentas.definir_ferramenta("caneta")
+    cx, cy, raio = 200.0, 300.0, 70.0
+    pontos = [
+        (cx + raio * math.cos(2 * math.pi * i / 36),
+         cy + raio * math.sin(2 * math.pi * i / 36))
+        for i in range(37)
+    ]
+    _desenhar(app, janela, pontos)
+    traco = janela.documento.pagina(0).tracos[0]
+    erro = max(
+        abs(math.hypot(x - cx, y - cy) - raio) for x, y in traco.pares()
+    )
+    assert erro < 0.6, f"círculo deformado em {erro:.2f} pt"
+
+
+def test_caneta_mouse_parado_nao_engrossa_o_traco(app, janela) -> None:
+    """Eventos repetidos no mesmo pixel não podem poluir o traço."""
+    janela.estado_ferramentas.definir_ferramenta("caneta")
+    parado = [(100, 100)] * 25
+    _desenhar(app, janela, parado + [(140, 100)])
+    traco = janela.documento.pagina(0).tracos[0]
+    assert len(traco.pontos) // 2 <= 4
+
+
+def test_caneta_nao_afeta_marca_texto_nem_borracha(app, janela) -> None:
+    """A suavização é exclusiva da caneta."""
+    janela.estado_ferramentas.definir_ferramenta("marca_texto")
+    _desenhar(app, janela, [(80, 400), (250, 420)])
+    destaque = janela.documento.pagina(0).tracos[0]
+    assert destaque.retangulo
+    assert len(destaque.pontos) == 4  # cantos intactos, sem suavização

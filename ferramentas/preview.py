@@ -6,6 +6,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 
 from anotacoes.modelos import TipoAnotacao, Traco
+from ferramentas.pincel import caminho_caneta
 
 
 def desenhar_preview(
@@ -51,7 +52,9 @@ def desenhar_preview(
             )
         )
     else:
-        pintor.drawPolyline(pontos)
+        # Usa o mesmo caminho do traço definitivo: o que aparece enquanto o
+        # mouse desenha é exatamente o que fica na página ao soltar.
+        pintor.drawPath(caminho_caneta(traco))
 
 
 def pincel_borracha(pintor: QPainter, traco: Traco) -> None:

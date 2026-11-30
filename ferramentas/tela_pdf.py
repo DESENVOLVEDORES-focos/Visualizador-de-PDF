@@ -30,11 +30,20 @@ from PySide6.QtWidgets import QApplication, QScrollArea, QWidget
 
 from anotacoes.historico_acoes import HistoricoAcoes, Operacao
 from anotacoes.modelos import DocumentoAnotado, PaginaAnotada, TipoAnotacao, Traco
-from ferramentas import borracha, pincel, preview
+from ferramentas import borracha, pincel, preview, traco_caneta
 from ferramentas.cursor import cursor_ferramenta
 from ferramentas.estado import EstadoFerramentas
 from janela import temas
 from pdf.renderizador import Renderizador
+
+
+#: Abaixo disso (em pontos da página) o movimento do mouse é tremor, não traço.
+#: 0,75 pt ≈ 1,5 px de tela com zoom 2 — pequeno o bastante para não perder
+#: detalhe e grande o bastante para cortar o ruído.
+_DISTANCIA_MINIMA_CANETA = 0.75
+
+#: Vão a partir do qual a captura interpola pontos (movimento rápido).
+_SALTO_CANETA = 6.0
 
 
 def _limitar(valor: float, limite: float) -> float:
@@ -644,15 +653,40 @@ class TelaPdf(QScrollArea):
                 self._ultimo_ponto = ponto
                 self._tela.update(self._regiao_pagina(indice).toRect())
             return
+        # Caneta: só registra quando o ponteiro andou de verdade. O limiar é
+        # em pontos da página (independe do zoom): abaixo disso é tremor do
+        # mouse e guardar esse ponto deixaria o traço serrilhado.
         if (
             math.hypot(
                 ponto.x() - self._ultimo_ponto.x(), ponto.y() - self._ultimo_ponto.y()
             )
-            >= 0.6
+            >= _DISTANCIA_MINIMA_CANETA
         ):
-            self._traco_atual.adicionar_ponto(ponto.x(), ponto.y())
+            self._adicionar_ponto_caneta(ponto)
             self._ultimo_ponto = ponto
             self._tela.update(self._regiao_pagina(indice).toRect())
+
+    def _adicionar_ponto_caneta(self, ponto: QPointF) -> None:
+        """Acrescenta um ponto ao traço da caneta, preenchendo vãos grandes.
+
+        Se entre dois eventos o mouse andou muito (movimento rápido ou evento
+        perdido), entram pontos intermediários em linha reta. Sem isso o traço
+        salta e a curva final perde a forma nos trechos rápidos.
+        """
+        traco = self._traco_atual
+        if traco is None:
+            return
+        anterior = self._ultimo_ponto
+        vao = math.hypot(ponto.x() - anterior.x(), ponto.y() - anterior.y())
+        if vao > _SALTO_CANETA:
+            partes = int(vao / pincel.PASSO_DESENHO) + 1
+            for k in range(1, partes):
+                t = k / partes
+                traco.adicionar_ponto(
+                    anterior.x() + (ponto.x() - anterior.x()) * t,
+                    anterior.y() + (ponto.y() - anterior.y()) * t,
+                )
+        traco.adicionar_ponto(ponto.x(), ponto.y())
 
     def _ao_soltar(self, _posicao: QPointF) -> None:
         if self._pan_origem is not None:
@@ -679,12 +713,30 @@ class TelaPdf(QScrollArea):
                 return
         elif len(traco.pontos) == 2:
             traco.adicionar_ultimo_ponto()
+        else:
+            # Limpeza final do traço da caneta: remove o tremor capturado e os
+            # pontos redundantes. Feito UMA vez, aqui — durante o desenho as
+            # coordenadas são exatamente as do mouse, o que mantém o traço
+            # colado no ponteiro e o Ctrl+Z com o comportamento de sempre.
+            self._suavizar_traco_caneta(traco)
         pagina = self._documento.pagina(indice)
         self._garantir_dimensoes(pagina, indice)
         pagina.adicionar(traco)
         self._historico.registrar_traco(indice, traco)
         self.documento_alterado.emit()
         self._tela.update(self._regiao_pagina(indice).toRect())
+
+    def _suavizar_traco_caneta(self, traco: Traco) -> None:
+        """Aplica a limpeza final só na caneta (marca-texto/borracha intactos)."""
+        if traco.tipo is not TipoAnotacao.CANETA or traco.retangulo:
+            return
+        pontos = traco.pares()
+        if len(pontos) < 3:
+            return
+        suave = traco_caneta.suavizar(pontos)
+        if len(suave) < 2 or suave == pontos:
+            return
+        traco.pontos = [coordenada for par in suave for coordenada in par]
 
     def _garantir_dimensoes(self, pagina: PaginaAnotada, indice: int) -> None:
         if pagina.largura <= 0 or pagina.altura <= 0:
