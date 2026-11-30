@@ -8,32 +8,58 @@ respondido.
 
 ![tela do aplicativo](docs/tela-escuro.png)
 
+<sub>Tema escuro. O tema claro (`Ctrl+Shift+T`) está em `docs/tela-claro.png`.</sub>
+
 ---
 
 ## 1. Instalação
 
 Requisitos: **Python 3.10 ou superior** (funciona em Windows, Linux e macOS).
 
-```bash
-pip install -r requirements.txt
-python main.py
+### Windows: instalação em 3 passos (uma única vez)
+
+Abra o **Prompt de Comando** na pasta do projeto (na barra de endereço do
+Explorador, digite `cmd` e pressione Enter) e rode estes dois comandos:
+
+```bat
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Para abrir já com um arquivo:
+Depois disso, **basta dar dois cliques em `INICIAR.bat`** sempre que quiser
+usar o programa (veja a seção seguinte).
+
+### Linux / macOS
 
 ```bash
-python main.py "C:\caminho\prova.pdf"
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python main.py
+```
+
+### Rodar pelo Python diretamente (qualquer sistema)
+
+```bash
+python main.py                        # abre a interface
+python main.py "C:\caminho\prova.pdf"  # já abre uma prova
 ```
 
 ### Abrir com dois cliques (Windows)
 
-Depois de criar o `.venv` e instalar as dependências, basta dar **dois
-cliques** em **`INICIAR.bat`**, na pasta do projeto. Ele confere o ambiente,
-ativa o `.venv` e abre o aplicativo. Para abrir já com uma prova, arraste o
-PDF para cima do `INICIAR.bat`.
+**Dois cliques em `INICIAR.bat`**, na pasta do projeto. Ele confere o
+ambiente, ativa o `.venv` e abre o aplicativo.
+
+| O que você quer | Como fazer |
+|---|---|
+| Abrir o programa | Dois cliques em `INICIAR.bat` |
+| Abrir já com uma prova | Arraste o PDF para cima do `INICIAR.bat` |
+| Enviar para a Área de Trabalho | Clique com o botão direito em `INICIAR.bat` → **Enviar para** → **Área de trabalho (criar atalho)** |
 
 Se algo estiver faltando, o `INICIAR.bat` mostra o motivo em português e deixa
 a janela aberta (é só pressionar uma tecla para fechar).
+
+> A janela preta do `INICIAR.bat` fica aberta enquanto o programa estiver em
+> uso; ela só serve para mostrar erros. Pode deixá-la minimizada.
 
 ---
 
@@ -85,9 +111,11 @@ página, sem trocar de ferramenta.
 
 ```
 Visualizador-de-PDF/
+├── INICIAR.bat                 # abre o programa com dois cliques (Windows)
 ├── main.py                     # ponto de entrada
 ├── requirements.txt            # dependências de execução
 ├── requirements-dev.txt        # dependências de desenvolvimento (pytest)
+├── README.md                   # esta documentação
 │
 ├── janela/                     # interface (Qt)
 │   ├── janela_principal.py     # janela, atalhos, salvamento e exportação
@@ -122,7 +150,9 @@ Visualizador-de-PDF/
 │   └── icones.py               # ícones SVG desenhados em tempo de execução
 │
 ├── testes/                     # suíte automatizada (pytest)
-└── docs/                       # capturas de tela usadas nesta documentação
+├── docs/                       # capturas de tela usadas nesta documentação
+├── dados/                      # pasta de dados (as anotações ficam no perfil do usuário)
+└── .dev/                       # apoio ao desenvolvimento (stubs do Qt para CI)
 ```
 
 > `ferramentas/historico_acoes.py` e `anotacoes/historico_acoes.py` não são
