@@ -157,7 +157,6 @@ class Icones:
         return icone
 
     @classmethod
-    @classmethod
     def apagar_cache(cls) -> None:
         cls._cache.clear()
         cls._cache_pixmap.clear()

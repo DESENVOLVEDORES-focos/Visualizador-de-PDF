@@ -48,7 +48,6 @@ class LeitorPdf:
         return list(self._paginas)
 
     @property
-    @property
     def titulo(self) -> str:
         if not self.aberto or self._documento is None:
             return ""
