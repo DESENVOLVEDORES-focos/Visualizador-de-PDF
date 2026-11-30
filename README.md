@@ -16,18 +16,29 @@ respondido.
 
 Requisitos: **Python 3.10 ou superior** (funciona em Windows, Linux e macOS).
 
-### Windows: instalação em 3 passos (uma única vez)
+### Windows: instalação com dois cliques (uma única vez)
 
-Abra o **Prompt de Comando** na pasta do projeto (na barra de endereço do
-Explorador, digite `cmd` e pressione Enter) e rode estes dois comandos:
+**Dois cliques em `INSTALAR-DEPENDENCIAS.bat`**, na pasta do projeto. Ele faz
+tudo sozinho:
+
+1. confere os arquivos do projeto;
+2. procura o Python no computador (e avisa se não houver, com o link para
+   baixar);
+3. cria a pasta `.venv` dentro do projeto;
+4. baixa e instala as bibliotecas PySide6 e PyMuPDF.
+
+Ao terminar, ele oferece abrir o programa na hora. Se preferir o caminho
+manual, é só abrir o **Prompt de Comando** na pasta do projeto (na barra de
+endereço do Explorador, digite `cmd` e pressione Enter) e rodar:
 
 ```bat
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Depois disso, **basta dar dois cliques em `INICIAR.bat`** sempre que quiser
-usar o programa (veja a seção seguinte).
+Depois da instalação, **basta dar dois cliques em `INICIAR.bat`** sempre que
+quiser usar o programa (veja a seção seguinte). Se você abrir o `INICIAR.bat`
+antes de instalar, ele próprio avisa e oferece rodar o instalador para você.
 
 ### Linux / macOS
 
@@ -51,6 +62,7 @@ ambiente, ativa o `.venv` e abre o aplicativo.
 
 | O que você quer | Como fazer |
 |---|---|
+| Instalar (só na primeira vez) | Dois cliques em `INSTALAR-DEPENDENCIAS.bat` |
 | Abrir o programa | Dois cliques em `INICIAR.bat` |
 | Abrir já com uma prova | Arraste o PDF para cima do `INICIAR.bat` |
 | Enviar para a Área de Trabalho | Clique com o botão direito em `INICIAR.bat` → **Enviar para** → **Área de trabalho (criar atalho)** |
@@ -111,6 +123,7 @@ página, sem trocar de ferramenta.
 
 ```
 Visualizador-de-PDF/
+├── INSTALAR-DEPENDENCIAS.bat   # instala tudo com dois cliques (Windows)
 ├── INICIAR.bat                 # abre o programa com dois cliques (Windows)
 ├── main.py                     # ponto de entrada
 ├── requirements.txt            # dependências de execução

@@ -19,6 +19,7 @@ title Visualizador de PDF
 set "VENV_DIR=%~dp0.venv"
 set "VENV_PY=%~dp0.venv\Scripts\python.exe"
 
+:inicio
 rem --- O aplicativo precisa estar nesta pasta ----------------
 if not exist "%~dp0main.py" goto :sem_main
 
@@ -65,13 +66,31 @@ goto :pausa_erro
 
 :sem_venv
 echo.
-echo  [ERRO] O ambiente virtual .venv não foi encontrado.
+echo  [AVISO] O programa ainda não foi instalado neste computador.
 echo.
-echo  Pasta esperada:
-echo      %VENV_DIR%
+echo  Falta a pasta .venv, que guarda as bibliotecas do programa
+echo  (PySide6 e PyMuPDF). Ela é criada pelo instalador.
 echo.
-echo  Para criar o ambiente e instalar as dependências, rode
-echo  estes dois comandos nesta pasta:
+if not exist "%~dp0INSTALAR-DEPENDENCIAS.bat" goto :sem_venv_manual
+echo  Posso rodar o instalador para você agora.
+echo  A instalação leva de 1 a 5 minutos e precisa de internet.
+echo.
+choice /c SN /n /m " Instalar agora? [S/N] "
+if errorlevel 2 goto :sem_venv_manual
+echo.
+echo  Abrindo o instalador...
+call "%~dp0INSTALAR-DEPENDENCIAS.bat"
+rem  Se o instalador deu certo, o .venv existe agora: abre o app.
+if exist "%VENV_PY%" goto :inicio
+goto :pausa_erro
+
+:sem_venv_manual
+echo.
+echo  Para instalar, de dois cliques no arquivo:
+echo      INSTALAR-DEPENDENCIAS.bat
+echo.
+echo  Ou, se preferir pelo Prompt de Comando, rode estes dois
+echo  comandos nesta pasta:
 echo.
 echo      python -m venv .venv
 echo      .venv\Scripts\python.exe -m pip install -r requirements.txt
