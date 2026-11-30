@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import List, Optional
 
@@ -12,15 +12,28 @@ from .modelos import Traco
 class Operacao(str, Enum):
     ADICIONAR = "adicionar"
     REMOVER = "remover"
+    #: Troca um traço por partes (borracha parcial): ``traco`` sai de cena e
+    #: ``substitutos`` entram no lugar dele espalhados por ``paginas``.
+    SUBSTITUIR = "substituir"
 
 
 @dataclass
 class Comando:
-    """Uma alteração de anotação que pode ser desfeita."""
+    """Uma alteração de anotação que pode ser desfeita.
+
+    Para ``SUBSTITUIR``, ``paginas`` guarda a página de cada substituto (o
+    índice ``i`` de ``paginas`` corresponde ao substituto ``i``). Nos demais
+    casos só ``pagina`` é usada.
+    """
 
     operacao: Operacao
     pagina: int
     traco: Traco
+    substitutos: List[Traco] = field(default_factory=list)
+    paginas: List[int] = field(default_factory=list)
+    #: Traços removidos junto com ``traco`` (uma passada da borracha que
+    #: atingiu várias linhas é desfeita de uma vez só).
+    outros: List[Traco] = field(default_factory=list)
 
 
 class HistoricoAcoes:
@@ -66,6 +79,61 @@ class HistoricoAcoes:
 
     def registrar_remocao(self, pagina: int, traco: Traco) -> None:
         self.registrar(Comando(Operacao.REMOVER, pagina, traco))
+
+    def registrar_substituicao(
+        self,
+        traco: Traco,
+        substitutos: List[Traco],
+        pagina: int,
+        paginas: Optional[List[int]] = None,
+    ) -> None:
+        """Registra a troca de ``traco`` pelas partes que sobraram.
+
+        As partes vivem na página ``pagina``; ``paginas`` só é necessário
+        quando alguma parte caiu em outra página (traço que atravessa a
+        divisa) e deve ter o mesmo tamanho de ``substitutos``.
+        """
+        lista = list(paginas) if paginas is not None else [pagina] * len(substitutos)
+        if len(lista) != len(substitutos):
+            lista = [pagina] * len(substitutos)
+        self.registrar(
+            Comando(
+                Operacao.SUBSTITUIR,
+                pagina,
+                traco,
+                substitutos=list(substitutos),
+                paginas=lista,
+            )
+        )
+
+    def registrar_substituicao_lote(
+        self,
+        originais: List[Traco],
+        substitutos: List[Traco],
+        pagina: int,
+        paginas: Optional[List[int]] = None,
+    ) -> None:
+        """Registra uma passada da borracha que atingiu vários traços.
+
+        ``originais`` são os traços como estavam antes (o primeiro vira
+        ``traco`` e os demais vão para ``outros``); ``substitutos`` são todas
+        as partes que sobraram.
+        """
+        if not originais:
+            return
+        lista = list(paginas) if paginas is not None else [pagina] * len(substitutos)
+        if len(lista) != len(substitutos):
+            lista = [pagina] * len(substitutos)
+        self.registrar(
+            Comando(
+                Operacao.SUBSTITUIR,
+                pagina,
+                originais[0],
+                substitutos=list(substitutos),
+                paginas=lista,
+                outros=list(originais[1:]),
+            )
+        )
 
     # -- navegação ----------------------------------------------------------
 

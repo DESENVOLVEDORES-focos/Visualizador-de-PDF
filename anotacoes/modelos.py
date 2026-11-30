@@ -33,6 +33,16 @@ class TipoAnotacao(str, Enum):
 #: Espessura (em pontos) de cada linha da borracha.
 PASSO_BORRACHA = 3.0
 
+#: Opacidade do marca-texto.
+#:
+#: Precisa ser alta o bastante para o destaque saltar aos olhos e baixa o
+#: suficiente para o texto do PDF continuar legível por baixo. 0,55 é o ponto
+#: em que as cores quentes da paleta ficam visíveis sobre página branca sem
+#: esconder o enunciado. Traços já salvos guardam a própria opacidade no JSON;
+#: este valor vale para as marcações novas e é usado ao desenhar quando o
+#: arquivo não traz o campo.
+OPACIDADE_MARCA_TEXTO = 0.55
+
 
 @dataclass
 class Traco:
@@ -74,7 +84,7 @@ class Traco:
             tipo=TipoAnotacao.MARCA_TEXTO,
             cor=cor,
             largura=max(float(largura), 6.0),
-            opacidade=0.35,
+            opacidade=OPACIDADE_MARCA_TEXTO,
             retangulo=True,
         )
 

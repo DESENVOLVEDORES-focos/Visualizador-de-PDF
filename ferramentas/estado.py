@@ -67,13 +67,17 @@ CORES_CANETA = [
     ("Roxo", "#7c3aed"),
 ]
 
+#: Paleta do marca-texto: cores mais saturadas que a versão pastel anterior.
+#: Como o destaque é desenhado translúcido (``OPACIDADE_MARCA_TEXTO``), o tom
+#: de origem precisa ser forte para o resultado final ficar visível — tanto na
+#: página branca quanto sobre o texto.
 CORES_MARCA_TEXTO = [
-    ("Amarelo", "#ffe066"),
-    ("Verde", "#a9f0bc"),
-    ("Ciano", "#a5e8f7"),
-    ("Rosa", "#ffb3d1"),
-    ("Laranja", "#ffd09b"),
-    ("Roxo", "#d9c4ff"),
+    ("Amarelo", "#ffc400"),
+    ("Verde", "#4ade80"),
+    ("Ciano", "#22d3ee"),
+    ("Rosa", "#fb7185"),
+    ("Laranja", "#ff9f1c"),
+    ("Roxo", "#a78bfa"),
 ]
 
 ESPESSURAS_CANETA = [

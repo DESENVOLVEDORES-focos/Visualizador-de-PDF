@@ -73,6 +73,11 @@ class TelaPdf(QScrollArea):
         self._indice_traco = -1
         self._desenhando = False
         self._ultimo_ponto = QPointF()
+        # Borracha: um arrasto inteiro (pressionar, mover, soltar) vira UM
+        # comando de histórico, para o Ctrl+Z desfazer a passada de uma vez.
+        self._borracha_original: dict[str, Traco] = {}
+        self._borracha_origem: dict[str, Traco] = {}
+        self._borracha_mexeu = False
         self._pan_origem: Optional[QPoint] = None
         self._pan_scroll = (0, 0)
         self._espaco_pressionado = False
@@ -600,6 +605,9 @@ class TelaPdf(QScrollArea):
         if ferramenta.identificador == "borracha":
             self._traco_atual = Traco.borracha(self._estado.espessura_atual())
             self._traco_atual.adicionar_ponto(ponto.x(), ponto.y())
+            self._borracha_original = {}
+            self._borracha_origem = {}
+            self._borracha_mexeu = False
             self._apagar_em(indice, ponto, ponto)
         elif ferramenta.identificador == "marca_texto":
             self._traco_atual = Traco.marca_texto(
@@ -660,6 +668,7 @@ class TelaPdf(QScrollArea):
         if traco is None or self._documento is None or indice < 0:
             return
         if traco.tipo is TipoAnotacao.BORRACHA:
+            self._finalizar_borracha(indice)
             self._tela.update(self._regiao_pagina(indice).toRect())
             return
         if traco.tipo is TipoAnotacao.MARCA_TEXTO:
@@ -684,20 +693,72 @@ class TelaPdf(QScrollArea):
             pagina.altura = info.altura
 
     def _apagar_em(self, indice: int, inicio: QPointF, fim: QPointF) -> int:
+        """Passa a borracha: apaga só os trechos que ela tocou.
+
+        O traço atingido é recortado (ver :func:`ferramentas.borracha.fracionar`)
+        e as partes que sobram entram no lugar dele. Durante o arrasto nada vai
+        para o histórico: ``_finalizar_borracha`` fecha a passada inteira como
+        um único comando, para o Ctrl+Z desfazer tudo de uma vez.
+        """
         if self._documento is None:
             return 0
         pagina = self._documento.pagina(indice)
         raio = self._estado.espessura_atual() / 2.0
-        alvos = borracha.tracos_atingidos(
-            list(pagina.tracos), inicio.x(), inicio.y(), fim.x(), fim.y(), raio
-        )
-        if not alvos:
-            return 0
-        for traco in alvos:
+        trocas = 0
+        for traco in list(pagina.tracos):
+            resultado = borracha.fracionar(
+                traco, inicio.x(), inicio.y(), fim.x(), fim.y(), raio
+            )
+            if not resultado.atingido:
+                continue
+            if resultado.intacto:
+                # Encostou de raspão: nada muda, nada vai para o histórico.
+                continue
+            restantes = borracha.juntar_partes(resultado.restantes)
+            # Qual traço do começo do arrasto este pedaço está substituindo?
+            origem = self._borracha_origem.get(traco.id, traco)
+            if origem.id not in self._borracha_original:
+                self._borracha_original[origem.id] = origem
             pagina.remover(traco)
-            self._historico.registrar_remocao(indice, traco)
-        self.documento_alterado.emit()
-        return len(alvos)
+            for parte in restantes:
+                pagina.adicionar(parte)
+                # A parte herda a linhagem: se a borracha voltar nela no mesmo
+                # arrasto, continua sendo o mesmo traço original no Ctrl+Z.
+                self._borracha_origem[parte.id] = origem
+            trocas += 1
+
+        if trocas:
+            self._borracha_mexeu = True
+            self.documento_alterado.emit()
+        return trocas
+
+    def _finalizar_borracha(self, indice: int) -> None:
+        """Fecha a passada da borracha como um único comando de histórico."""
+        originais = list(self._borracha_original.values())
+        mexeu = self._borracha_mexeu
+        self._borracha_original = {}
+        self._borracha_origem = {}
+        self._borracha_mexeu = False
+        if not mexeu or not originais:
+            return
+        pagina = self._documento.pagina(indice) if self._documento else None
+        if pagina is None:
+            return
+        # As partes são os traços que estão na página agora e que descendem de
+        # algum dos originais desta passada.
+        ids_originais = {t.id for t in originais}
+        partes = [
+            t for t in pagina.tracos
+            if t.id not in ids_originais
+        ]
+        if len(originais) == 1:
+            self._historico.registrar_substituicao(
+                originais[0], partes, indice, [indice] * len(partes)
+            )
+        else:
+            self._historico.registrar_substituicao_lote(
+                originais, partes, indice, [indice] * len(partes)
+            )
 
     def _ao_roda(self, evento: QWheelEvent) -> None:
         modificadores = evento.modifiers()
@@ -805,6 +866,15 @@ class TelaPdf(QScrollArea):
         pagina = self._documento.pagina(comando.pagina)
         if comando.operacao is Operacao.ADICIONAR:
             pagina.remover(comando.traco)
+        elif comando.operacao is Operacao.SUBSTITUIR:
+            # Tira as partes recortadas e devolve o traço original inteiro.
+            identificadores = {p.id for p in comando.substitutos}
+            pagina.tracos[:] = [
+                t for t in pagina.tracos if t.id not in identificadores
+            ]
+            for original in [comando.traco] + list(comando.outros):
+                if not any(t.id == original.id for t in pagina.tracos):
+                    pagina.tracos.append(original)
         else:
             if not any(t.id == comando.traco.id for t in pagina.tracos):
                 pagina.tracos.append(comando.traco)
@@ -820,6 +890,15 @@ class TelaPdf(QScrollArea):
         if comando.operacao is Operacao.ADICIONAR:
             if not any(t.id == comando.traco.id for t in pagina.tracos):
                 pagina.tracos.append(comando.traco)
+        elif comando.operacao is Operacao.SUBSTITUIR:
+            # Refaz o recorte: os originais saem e as partes voltam.
+            for original in [comando.traco] + list(comando.outros):
+                pagina.remover(original)
+            presentes = {t.id for t in pagina.tracos}
+            for parte in comando.substitutos:
+                if parte.id not in presentes:
+                    pagina.tracos.append(parte)
+                    presentes.add(parte.id)
         else:
             pagina.remover(comando.traco)
         self.documento_alterado.emit()

@@ -83,7 +83,9 @@ a janela aberta (é só pressionar uma tecla para fechar).
    mover a página (`H`).
 3. **Configure cor e espessura** na barra de ferramentas. O cursor mostra o
    tamanho real do pincel/borracha.
-4. **Escreva e destaque** diretamente sobre a página.
+4. **Escreva e destaque** diretamente sobre a página. O marca-texto é
+   translúcido de propósito: a marcação fica bem visível e o texto do PDF
+   continua legível por baixo.
 5. **Navegue** pelas páginas com os botões, digitando o número da página ou
    com `Page Up` / `Page Down`.
 6. **Zoom** com os botões, com `Ctrl` + rodinha do mouse (o centro da página
@@ -149,7 +151,7 @@ Visualizador-de-PDF/
 │   ├── tela_pdf.py             # tela: renderização, zoom e entrada do mouse
 │   ├── pincel.py               # desenho dos traços com QPainter
 │   ├── preview.py              # pré-visualização do traço em construção
-│   ├── borracha.py             # detecção do que a borracha apaga
+│   ├── borracha.py             # recorte dos traços atingidos pela borracha
 │   ├── cursor.py               # cursaores com o tamanho real do pincel
 │   └── historico_acoes.py      # desfazer / refazer
 │
@@ -277,7 +279,9 @@ zoom, navegação, salvamento/restauração, troca de documento e exportação).
 
 * O texto digitado (teclado) não é suportado — o foco do projeto é a escrita
   à mão livre, como no papel.
-* A borracha apaga traços inteiros (não apaga "pixels" parciais).
+* A borracha apaga **só os trechos** por onde passa: o traço é recortado e as
+  partes de fora continuam na página (e no arquivo de anotações). O Ctrl+Z
+  desfaz a passada inteira de uma vez.
 * O reconhecimento da posição das questões não é automático; a navegação é por
   página, como definido no escopo do projeto.
 * PDFs protegidos por senha são abertos apenas se a senha for informada

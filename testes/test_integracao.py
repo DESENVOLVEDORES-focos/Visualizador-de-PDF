@@ -83,12 +83,22 @@ def test_marca_texto_cria_retangulo(app, janela) -> None:
 
 
 def test_borracha_apaga_somente_anotacoes(app, janela) -> None:
+    """A borracha recorta o traço e nunca toca no conteúdo do PDF."""
     janela.estado_ferramentas.definir_ferramenta("caneta")
     _desenhar(app, janela, [(100, 200), (200, 200)])
     assert janela.documento.total_tracos() == 1
     janela.estado_ferramentas.definir_ferramenta("borracha")
     _desenhar(app, janela, [(150, 200), (160, 200)])
-    assert janela.documento.total_tracos() == 0
+
+    # A linha não sumiu: foi partida em duas, deixando o miolo apagado.
+    pagina = janela.documento.pagina(0)
+    assert len(pagina.tracos) == 2
+    esquerda, direita = sorted(pagina.tracos, key=lambda t: t.pontos[0])
+    assert esquerda.pontos[0] == pytest.approx(100, abs=1)
+    assert esquerda.pontos[-2] < 150
+    assert direita.pontos[0] > 160
+    assert direita.pontos[-2] == pytest.approx(200, abs=1)
+
     # o texto do PDF continua intacto (a borracha nunca toca no conteúdo)
     assert "Questão" in janela.leitor._documento[0].get_text()  # type: ignore[union-attr]
 
@@ -101,12 +111,18 @@ def test_desfazer_e_refazer(app, janela) -> None:
     assert janela.documento.total_tracos() == 0
     janela.refazer()
     assert janela.documento.total_tracos() == 1
-    # desfazer uma borracha devolve o traço apagado
+    # desfazer uma borracha devolve o traço inteiro, como era antes do corte
     janela.estado_ferramentas.definir_ferramenta("borracha")
     _desenhar(app, janela, [(120, 120), (125, 125)])
-    assert janela.documento.total_tracos() == 0
+    assert janela.documento.total_tracos() == 2  # recortado em duas partes
     janela.desfazer()
     assert janela.documento.total_tracos() == 1
+    restaurado = janela.documento.pagina(0).tracos[0]
+    assert restaurado.pontos[0] == pytest.approx(100, abs=1)
+    assert restaurado.pontos[-2] == pytest.approx(140, abs=1)
+    # refazer volta a aplicar o recorte
+    janela.refazer()
+    assert janela.documento.total_tracos() == 2
 
 
 def test_zoom_nao_move_anotacoes(app, janela) -> None:
